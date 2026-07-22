@@ -14,6 +14,7 @@ import { TiptapBubbleMenus, INLINE_MATH_EDIT_EVENT } from './TiptapBubbleMenus'
 import { TiptapSlashMenu } from './TiptapSlashMenu'
 import { MermaidBlock } from './extensions/MermaidBlock'
 import { looksLikeMermaidSource } from './mermaid-source'
+import { normalizeLatexDelimiters } from './latex-delimiters'
 import { LatexBlock } from './extensions/LatexBlock'
 import { RichBlockInteractions } from './extensions/RichBlockInteractions'
 import { cn } from '../../lib/utils'
@@ -299,8 +300,8 @@ export function TiptapMarkdownEditor({
   }, [placeholder, useOfficialMarkdown])
 
   const initialContent = useOfficialMarkdown
-    ? preprocessMarkdownForOfficial(content)
-    : content
+    ? preprocessMarkdownForOfficial(normalizeLatexDelimiters(content))
+    : normalizeLatexDelimiters(content)
 
   const editor = useEditor({
     extensions,
@@ -381,10 +382,10 @@ export function TiptapMarkdownEditor({
 
       if (currentMd !== content) {
         if (useOfficialMarkdown) {
-          const normalized = preprocessMarkdownForOfficial(content)
+          const normalized = preprocessMarkdownForOfficial(normalizeLatexDelimiters(content))
           editor.commands.setContent(normalized, { contentType: 'markdown' } as never)
         } else {
-          editor.commands.setContent(content)
+          editor.commands.setContent(normalizeLatexDelimiters(content))
         }
 
         queueMicrotask(() => {

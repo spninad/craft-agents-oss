@@ -5,6 +5,7 @@
 export { Markdown, MemoizedMarkdown, type MarkdownProps, type RenderMode, type DisablablePreviewBlock } from './Markdown'
 export { CodeBlock, InlineCode, type CodeBlockProps } from './CodeBlock'
 export { preprocessLinks, detectLinks, hasLinks } from './linkify'
+export { normalizeLatexDelimiters } from './latex-delimiters'
 export { CollapsibleSection } from './CollapsibleSection'
 export { CollapsibleMarkdownProvider, useCollapsibleMarkdown } from './CollapsibleMarkdownContext'
 export { MarkdownDatatableBlock, type MarkdownDatatableBlockProps } from './MarkdownDatatableBlock'

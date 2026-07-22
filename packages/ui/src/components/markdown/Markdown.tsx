@@ -18,6 +18,7 @@ import { MarkdownLatexBlock } from './MarkdownLatexBlock'
 import { MarkdownPdfBlock } from './MarkdownPdfBlock'
 import { MarkdownDocBlock } from './MarkdownDocBlock'
 import { preprocessLinks } from './linkify'
+import { normalizeLatexDelimiters } from './latex-delimiters'
 import { resolveMarkdownLinkTarget } from './link-target'
 import remarkCollapsibleSections from './remarkCollapsibleSections'
 import { CollapsibleSection } from './CollapsibleSection'
@@ -595,9 +596,10 @@ export function Markdown({
     [mode, onUrlClick, onFileClick, collapsible, collapsibleContext, hideFirstMermaidExpand, disablePreviewBlocks]
   )
 
-  // Preprocess to convert raw URLs and file paths to markdown links
+  // Preprocess to convert raw URLs and file paths to markdown links,
+  // and normalize TeX-style LaTeX delimiters \(...\) / \[...\] to $...$ / $$...$$
   const processedContent = React.useMemo(
-    () => preprocessLinks(children),
+    () => normalizeLatexDelimiters(preprocessLinks(children)),
     [children]
   )
 
