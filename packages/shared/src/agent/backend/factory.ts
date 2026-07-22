@@ -59,6 +59,7 @@ import {
 } from './internal/runtime-resolver.ts';
 import { anthropicDriver } from './internal/drivers/anthropic.ts';
 import { piDriver } from './internal/drivers/pi.ts';
+import { createAcpBackend } from '../acp-agent.ts';
 
 const DRIVER_REGISTRY: Partial<Record<AgentProvider, ProviderDriver>> = {
   anthropic: anthropicDriver,
@@ -144,8 +145,7 @@ export function createBackend(config: BackendConfig): AgentBackend {
     case 'acp':
       // AcpAgent bridges an external Agent Client Protocol subprocess.
       // Lazily imported to keep the ACP SDK out of the renderer bundle.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      throw new Error('ACP backend must be created via createAcpBackend() to avoid bundling the ACP SDK in the renderer.');
+      return createAcpBackend(config);
 
     default:
       throw new Error(`Unknown provider: ${config.provider}`);
@@ -180,7 +180,9 @@ export function createBackendFromResolvedContext(args: {
       authType: context.authType || getDefaultAuthType('acp'),
       model: context.resolvedModel,
       connectionSlug: context.connection?.slug,
-      runtime: {},
+      runtime: {
+        acpConfig: context.connection?.acpConfig,
+      },
     };
     return createBackend(config);
   }
