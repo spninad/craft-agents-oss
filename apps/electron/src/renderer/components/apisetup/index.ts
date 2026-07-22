@@ -4,3 +4,9 @@ export {
   type OAuthConnectProps,
   type OAuthStatus,
 } from './OAuthConnect'
+export {
+  AcpAgentInput,
+  type AcpAgentInputProps,
+  type AcpAgentStatus,
+  type AcpAgentSubmitData,
+} from './AcpAgentInput'

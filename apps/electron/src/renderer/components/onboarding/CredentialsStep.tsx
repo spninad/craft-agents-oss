@@ -16,6 +16,8 @@ import {
   type ApiKeySubmitData,
   OAuthConnect,
   type OAuthStatus,
+  AcpAgentInput,
+  type AcpAgentSubmitData,
 } from "../apisetup"
 import type { CustomEndpointApi } from '@config/llm-connections'
 
@@ -26,6 +28,7 @@ interface CredentialsStepProps {
   status: CredentialStatus
   errorMessage?: string
   onSubmit: (data: ApiKeySubmitData) => void
+  onAcpSubmit?: (data: AcpAgentSubmitData) => void
   onStartOAuth?: (methodOverride?: ApiSetupMethod) => void
   onBack: () => void
   // Two-step OAuth flow
@@ -39,9 +42,18 @@ interface CredentialsStepProps {
     apiKey?: string
     baseUrl?: string
     connectionDefaultModel?: string
+    defaultModelDisplayName?: string
     activePreset?: string
     models?: string[]
     customApi?: CustomEndpointApi
+    acpConfig?: {
+      command?: string
+      args?: string[]
+      cwd?: string
+      env?: Record<string, string>
+      name?: string
+      model?: string
+    }
   }
 }
 
@@ -50,6 +62,7 @@ export function CredentialsStep({
   status,
   errorMessage,
   onSubmit,
+  onAcpSubmit,
   onStartOAuth,
   onBack,
   isWaitingForCode,
@@ -64,6 +77,7 @@ export function CredentialsStep({
   const isCopilotOAuth = apiSetupMethod === 'pi_copilot_oauth'
   const isAnthropicApiKey = apiSetupMethod === 'anthropic_api_key'
   const isPiApiKey = apiSetupMethod === 'pi_api_key'
+  const isAcpAgent = apiSetupMethod === 'acp_agent'
   const isApiKey = isAnthropicApiKey || isPiApiKey
 
   // Copilot device code clipboard handling
@@ -273,6 +287,38 @@ export function CredentialsStep({
     (editInitialValues?.models ?? []).join('|'),
     editInitialValues?.customApi ?? '',
   ].join('::')
+
+  // --- ACP Agent setup flow ---
+  if (isAcpAgent) {
+    return (
+      <StepFormLayout
+        title="Configure ACP Agent"
+        description="Set up an external Agent Client Protocol agent subprocess."
+        actions={
+          <>
+            <BackButton onClick={onBack} disabled={status === 'validating'} />
+            <ContinueButton
+              type="submit"
+              form="acp-agent-form"
+              disabled={false}
+              loading={status === 'validating'}
+              loadingText={t("common.validating")}
+            />
+          </>
+        }
+      >
+        <AcpAgentInput
+          status={status}
+          errorMessage={errorMessage}
+          onSubmit={(data) => onAcpSubmit?.(data)}
+          initialValues={{
+            ...editInitialValues?.acpConfig,
+            defaultModelDisplayName: editInitialValues?.defaultModelDisplayName,
+          }}
+        />
+      </StepFormLayout>
+    )
+  }
 
   return (
     <StepFormLayout

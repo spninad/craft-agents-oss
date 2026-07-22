@@ -17,7 +17,7 @@ import type {
 } from '@/components/onboarding'
 import type { ProviderChoice } from '@/components/onboarding/ProviderSelectStep'
 import type { LocalModelSubmitData } from '@/components/onboarding/LocalModelStep'
-import type { ApiKeySubmitData } from '@/components/apisetup'
+import type { ApiKeySubmitData, AcpAgentSubmitData } from '@/components/apisetup'
 import type { CustomEndpointConfig } from '@config/llm-connections'
 import type { SetupNeeds, LlmConnectionSetup, ClaudeOAuthIdentityDto } from '../../shared/types'
 
@@ -58,6 +58,9 @@ interface UseOnboardingReturn {
   // Credentials
   handleSubmitCredential: (data: ApiKeySubmitData) => void
 
+  // ACP agent setup
+  handleSubmitAcpAgent: (data: AcpAgentSubmitData) => void
+
   // Local model
   handleSubmitLocalModel: (data: LocalModelSubmitData) => void
   handleStartOAuth: (methodOverride?: ApiSetupMethod, connectionSlugOverride?: string) => void
@@ -97,6 +100,7 @@ export const BASE_SLUG_FOR_METHOD: Record<ApiSetupMethod, string> = {
   pi_chatgpt_oauth: 'chatgpt-plus',
   pi_copilot_oauth: 'github-copilot',
   pi_api_key: 'pi-api-key',
+  acp_agent: 'acp-agent',
 }
 
 /**
@@ -192,6 +196,11 @@ export function apiSetupMethodToConnectionSetup(
         iamCredentials: options.iamCredentials,
         awsRegion: options.awsRegion,
         bedrockAuthMethod: options.bedrockAuthMethod,
+      }
+    case 'acp_agent':
+      return {
+        slug,
+        defaultModelDisplayName: options.defaultModelDisplayName,
       }
   }
 }
@@ -643,7 +652,7 @@ export function useOnboarding({
 
   // Map ProviderChoice → ApiSetupMethod and navigate to the right step
   const handleSelectProvider = useCallback((choice: ProviderChoice) => {
-    const CHOICE_TO_METHOD: Record<Exclude<ProviderChoice, 'local'>, ApiSetupMethod> = {
+    const CHOICE_TO_METHOD: Record<Exclude<ProviderChoice, 'local' | 'acp'>, ApiSetupMethod> = {
       claude: 'claude_oauth',
       chatgpt: 'pi_chatgpt_oauth',
       copilot: 'pi_copilot_oauth',
@@ -653,6 +662,12 @@ export function useOnboarding({
     if (choice === 'local') {
       // Local uses anthropic_api_key with custom endpoint (Ollama doesn't need an API key)
       setState(s => ({ ...s, step: 'local-model', apiSetupMethod: 'anthropic_api_key', credentialStatus: 'idle', errorMessage: undefined }))
+      return
+    }
+
+    if (choice === 'acp') {
+      // ACP agent setup uses its own credentials form (no API key/OAuth)
+      setState(s => ({ ...s, step: 'credentials', apiSetupMethod: 'acp_agent', credentialStatus: 'idle', errorMessage: undefined }))
       return
     }
 
@@ -734,6 +749,39 @@ export function useOnboarding({
       }))
     }
   }, [handleSaveConfig])
+
+  // Submit ACP agent configuration (external Agent Client Protocol subprocess)
+  const handleSubmitAcpAgent = useCallback(async (data: AcpAgentSubmitData) => {
+    setState(s => ({ ...s, credentialStatus: 'validating', errorMessage: undefined }))
+
+    try {
+      // Build a connection setup with the ACP config; providerType is set
+      // server-side by the SETUP_LLM_CONNECTION handler when acpConfig is present.
+      const setup = apiSetupMethodToConnectionSetup('acp_agent', {
+        defaultModelDisplayName: data.defaultModelDisplayName,
+      }, editingSlug, existingSlugs)
+      const result = await window.electronAPI.setupLlmConnection({
+        ...setup,
+        acpConfig: data.acpConfig,
+      })
+
+      if (result.success) {
+        setState(s => ({ ...s, credentialStatus: 'success', step: 'complete' }))
+      } else {
+        setState(s => ({
+          ...s,
+          credentialStatus: 'error',
+          errorMessage: result.error || 'Failed to save ACP agent configuration',
+        }))
+      }
+    } catch (error) {
+      setState(s => ({
+        ...s,
+        credentialStatus: 'error',
+        errorMessage: error instanceof Error ? error.message : 'Failed to save ACP agent configuration',
+      }))
+    }
+  }, [editingSlug, existingSlugs])
 
   // Cancel OAuth flow
   const handleCancelOAuth = useCallback(async () => {
@@ -842,6 +890,7 @@ export function useOnboarding({
     handleSelectProvider,
     handleSelectApiSetupMethod,
     handleSubmitCredential,
+    handleSubmitAcpAgent,
     handleSubmitLocalModel,
     handleStartOAuth,
     // Two-step OAuth flow

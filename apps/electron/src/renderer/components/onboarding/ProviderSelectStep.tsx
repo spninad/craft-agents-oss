@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 import { cn } from "@/lib/utils"
-import { Key, Monitor } from "lucide-react"
+import { Key, Monitor, Cpu } from "lucide-react"
 import { CraftAgentsSymbol } from "@/components/icons/CraftAgentsSymbol"
 import { StepFormLayout } from "./primitives"
 import { useFeatureFlags } from "@/hooks/useFeatureFlags"
@@ -13,7 +13,7 @@ import copilotIcon from "@/assets/provider-icons/copilot.svg"
  * The high-level provider choice the user makes on first launch.
  * This maps to one or more ApiSetupMethods downstream.
  */
-export type ProviderChoice = 'claude' | 'chatgpt' | 'copilot' | 'api_key' | 'local'
+export type ProviderChoice = 'claude' | 'chatgpt' | 'copilot' | 'api_key' | 'local' | 'acp'
 
 interface ProviderOption {
   id: ProviderChoice
@@ -28,6 +28,7 @@ const PROVIDER_ICONS: Record<ProviderChoice, React.ReactNode> = {
   copilot: <img src={copilotIcon} alt="" className="size-5 rounded-[3px]" />,
   api_key: <Key className="size-5" />,
   local: <Monitor className="size-5" />,
+  acp: <Cpu className="size-5" />,
 }
 
 interface ProviderSelectStepProps {
@@ -77,6 +78,12 @@ export function ProviderSelectStep({ onSelect, onSkip }: ProviderSelectStepProps
       name: t("onboarding.providerSelect.localModel"),
       description: 'Run models locally with Ollama.',
       icon: PROVIDER_ICONS.local,
+    },
+    {
+      id: 'acp',
+      name: 'ACP Agent',
+      description: 'Connect to any Agent Client Protocol-compatible agent subprocess.',
+      icon: PROVIDER_ICONS.acp,
     },
   ] as ProviderOption[]).filter(o => featureFlags.anthropic || o.id !== 'claude')
 

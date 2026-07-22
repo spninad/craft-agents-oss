@@ -3,6 +3,7 @@ import { getLlmConnections, getLlmConnection, addLlmConnection, updateLlmConnect
 import { getCredentialManager } from '@craft-agent/shared/credentials'
 import { setSetupDeferred } from '@craft-agent/shared/config/storage'
 import { isAnthropicEnabled } from '@craft-agent/shared/feature-flags'
+import { getAcpDisplayLabel } from '@craft-agent/shared/agent/acp'
 import {
   resolveSetupTestConnectionHint,
   testBackendConnection,
@@ -137,6 +138,19 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
       }
       if (setup.modelSelectionMode !== undefined) {
         updates.modelSelectionMode = setup.modelSelectionMode
+      }
+
+      // ACP agent config — store on the connection when providerType is 'acp'
+      if (setup.acpConfig !== undefined) {
+        updates.acpConfig = setup.acpConfig ?? undefined
+        if (setup.acpConfig) {
+          updates.providerType = 'acp'
+          updates.authType = 'none'
+          // Use the agent's display label as the connection name on first setup
+          if (isNewConnection && !updates.name) {
+            updates.name = getAcpDisplayLabel(setup.acpConfig)
+          }
+        }
       }
 
       const customEndpoint = hasConfiguredBaseUrl ? setup.customEndpoint : undefined

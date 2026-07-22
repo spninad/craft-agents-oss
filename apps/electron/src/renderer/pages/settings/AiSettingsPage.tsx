@@ -616,6 +616,7 @@ function WorkspaceOverrideCard({ workspace, llmConnections, onSettingsChange }: 
 /** Map a connection's provider type to the corresponding API key setup method. */
 function getApiKeyMethodForConnection(conn: LlmConnectionWithStatus): ApiSetupMethod {
   const provider = conn.providerType || conn.type
+  if (provider === 'acp') return 'acp_agent'
   if (provider === 'pi' || provider === 'pi_compat') return 'pi_api_key'
   return 'anthropic_api_key'
 }
@@ -646,9 +647,18 @@ export default function AiSettingsPage() {
     apiKey?: string
     baseUrl?: string
     connectionDefaultModel?: string
+    defaultModelDisplayName?: string
     activePreset?: string
     models?: string[]
     customApi?: CustomEndpointApi
+    acpConfig?: {
+      command?: string
+      args?: string[]
+      cwd?: string
+      env?: Record<string, string>
+      name?: string
+      model?: string
+    }
   } | undefined>(undefined)
   const setFullscreenOverlayOpen = useSetAtom(fullscreenOverlayOpenAtom)
 
@@ -851,9 +861,11 @@ export default function AiSettingsPage() {
       apiKey,
       baseUrl: connection.baseUrl,
       connectionDefaultModel: modelStr,
+      defaultModelDisplayName: connection.defaultModelDisplayName,
       activePreset: isCustomEndpointConnection ? 'custom' : (connection.piAuthProvider || undefined),
       models: modelIds,
       customApi: connection.customEndpoint?.api,
+      acpConfig: connection.acpConfig,
     })
 
     // Open overlay and jump directly to credentials step (no reset — jumpToCredentials sets state)
@@ -1250,6 +1262,7 @@ export default function AiSettingsPage() {
                   onSelectProvider={apiSetupOnboarding.handleSelectProvider}
                   onSelectApiSetupMethod={apiSetupOnboarding.handleSelectApiSetupMethod}
                   onSubmitCredential={apiSetupOnboarding.handleSubmitCredential}
+                  onSubmitAcpAgent={apiSetupOnboarding.handleSubmitAcpAgent}
                   onSubmitLocalModel={apiSetupOnboarding.handleSubmitLocalModel}
                   onStartOAuth={apiSetupOnboarding.handleStartOAuth}
                   onFinish={handleApiSetupFinish}

@@ -6,7 +6,7 @@ import { CredentialsStep, type CredentialStatus } from "./CredentialsStep"
 import { LocalModelStep, type LocalModelSubmitData } from "./LocalModelStep"
 import { CompletionStep } from "./CompletionStep"
 import { GitBashWarning, type GitBashStatus } from "./GitBashWarning"
-import type { ApiKeySubmitData } from "../apisetup"
+import type { ApiKeySubmitData, AcpAgentSubmitData } from "../apisetup"
 import type { CustomEndpointApi } from '@config/llm-connections'
 
 export type OnboardingStep =
@@ -41,6 +41,7 @@ interface OnboardingWizardProps {
   onBack: () => void
   onSelectApiSetupMethod: (method: ApiSetupMethod) => void
   onSubmitCredential: (data: ApiKeySubmitData) => void
+  onSubmitAcpAgent?: (data: AcpAgentSubmitData) => void
   onStartOAuth?: (methodOverride?: ApiSetupMethod) => void
   onFinish: () => void
 
@@ -71,9 +72,18 @@ interface OnboardingWizardProps {
     apiKey?: string
     baseUrl?: string
     connectionDefaultModel?: string
+    defaultModelDisplayName?: string
     activePreset?: string
     models?: string[]
     customApi?: CustomEndpointApi
+    acpConfig?: {
+      command?: string
+      args?: string[]
+      cwd?: string
+      env?: Record<string, string>
+      name?: string
+      model?: string
+    }
   }
 
   className?: string
@@ -94,6 +104,7 @@ export function OnboardingWizard({
   onBack,
   onSelectApiSetupMethod,
   onSubmitCredential,
+  onSubmitAcpAgent,
   onStartOAuth,
   onFinish,
   // Two-step OAuth flow
@@ -166,6 +177,7 @@ export function OnboardingWizard({
             status={state.credentialStatus}
             errorMessage={state.errorMessage}
             onSubmit={onSubmitCredential}
+            onAcpSubmit={onSubmitAcpAgent}
             onStartOAuth={onStartOAuth}
             onBack={onBack}
             isWaitingForCode={isWaitingForCode}

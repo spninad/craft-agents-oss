@@ -7,7 +7,7 @@ import type { LlmAuthType, LlmProviderType } from "@craft-agent/shared/config/ll
 import { useFeatureFlags } from "@/hooks/useFeatureFlags"
 
 /** Provider segment for the segmented control */
-export type ProviderSegment = 'anthropic' | 'pi'
+export type ProviderSegment = 'anthropic' | 'pi' | 'acp'
 
 const BetaBadge = ({ label }: { label: string }) => (
   <span className="inline px-1.5 pt-[2px] pb-[3px] text-[10px] font-accent font-bold rounded-[4px] bg-accent text-background ml-1 relative -top-[1px]">
@@ -31,6 +31,7 @@ export type ApiSetupMethod =
   | 'pi_chatgpt_oauth'
   | 'pi_copilot_oauth'
   | 'pi_api_key'
+  | 'acp_agent'
 
 /**
  * Map ApiSetupMethod to the underlying LLM connection types.
@@ -50,6 +51,8 @@ export function apiSetupMethodToConnectionTypes(method: ApiSetupMethod): {
       return { providerType: 'pi', authType: 'oauth' };
     case 'pi_api_key':
       return { providerType: 'pi', authType: 'api_key' };
+    case 'acp_agent':
+      return { providerType: 'acp', authType: 'none' };
   }
 }
 
@@ -67,6 +70,7 @@ const API_SETUP_ICONS: Record<ApiSetupMethod, React.ReactNode> = {
   pi_chatgpt_oauth: <Cpu className="size-4" />,
   pi_copilot_oauth: <Cpu className="size-4" />,
   pi_api_key: <Key className="size-4" />,
+  acp_agent: <Cpu className="size-4" />,
 }
 
 interface APISetupStepProps {
@@ -196,11 +200,13 @@ export function APISetupStep({
   const SEGMENT_LABELS: Record<ProviderSegment, string> = {
     anthropic: t("onboarding.apiSetup.claude"),
     pi: t("onboarding.apiSetup.craftAgentsBackend"),
+    acp: 'ACP Agent',
   }
 
   const SEGMENT_DESCRIPTIONS: Record<ProviderSegment, React.ReactNode> = {
     anthropic: <>{t("onboarding.apiSetup.claudeDesc")}</>,
     pi: <>{t("onboarding.apiSetup.piDesc")}<BetaBadge label={t("onboarding.apiSetup.beta")} /></>,
+    acp: <>Connect to any Agent Client Protocol-compatible agent subprocess.</>,
   }
 
   const API_SETUP_OPTIONS: ApiSetupOption[] = [
@@ -239,6 +245,13 @@ export function APISetupStep({
       icon: API_SETUP_ICONS.pi_api_key,
       providerType: 'pi',
     },
+    {
+      id: 'acp_agent',
+      name: 'ACP Agent',
+      description: 'Connect to any Agent Client Protocol-compatible agent (subprocess).',
+      icon: API_SETUP_ICONS.acp_agent,
+      providerType: 'acp',
+    },
   ]
 
   // Filter options based on active segment, excluding Anthropic when disabled
@@ -270,7 +283,7 @@ export function APISetupStep({
         activeSegment={activeSegment}
         onSegmentChange={handleSegmentChange}
         segmentLabels={SEGMENT_LABELS}
-        visibleSegments={anthropicEnabled ? ['anthropic', 'pi'] : ['pi']}
+        visibleSegments={anthropicEnabled ? ['anthropic', 'pi', 'acp'] : ['pi', 'acp']}
       />
 
       {/* Segment description */}

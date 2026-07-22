@@ -230,7 +230,7 @@ export class AcpAgent implements AgentBackend {
 
     // Convert Node.js streams to web streams for the ACP SDK
     const input = Writable.toWeb(child.stdin);
-    const output = Readable.toWeb(child.stdout);
+    const output = Readable.toWeb(child.stdout) as unknown as ReadableStream<Uint8Array>;
     const stream = acp.ndJsonStream(input, output);
 
     // Build the client app with handlers for client-side ACP methods
