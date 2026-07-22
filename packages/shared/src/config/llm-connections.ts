@@ -17,6 +17,7 @@ import {
   normalizeDeprecatedModelId,
 } from './models';
 import type { CredentialManager } from '../credentials/manager.ts';
+import type { AcpAgentConfig } from '../agent/acp/types.ts';
 
 // ============================================================
 // Pi Model Resolver (dependency injection to avoid Pi SDK in renderer)
@@ -45,6 +46,7 @@ export function registerPiModelResolver(resolver: PiModelResolver): void {
  * - 'anthropic': Direct Anthropic API (api.anthropic.com) — uses Claude Agent SDK
  * - 'pi': Pi unified LLM API (20+ providers via @earendil-works/pi-ai)
  * - 'pi_compat': Pi with custom endpoint (Ollama, self-hosted models, Anthropic-compat endpoints)
+ * - 'acp': Agent Client Protocol (external subprocess agent via stdio JSON-RPC)
  *
  * Legacy values (bedrock, vertex, anthropic_compat) are migrated on startup
  * by migrateLegacyProviderTypes() in storage.ts.
@@ -52,7 +54,8 @@ export function registerPiModelResolver(resolver: PiModelResolver): void {
 export type LlmProviderType =
   | 'anthropic'
   | 'pi'
-  | 'pi_compat';
+  | 'pi_compat'
+  | 'acp';
 
 /**
  * @deprecated Use LlmProviderType instead. Kept for migration compatibility.
@@ -187,6 +190,13 @@ export interface LlmConnection {
    * Determines which streaming adapter the Pi SDK uses for requests.
    */
   customEndpoint?: CustomEndpointConfig;
+
+  /**
+   * ACP agent config. Set when providerType is 'acp'.
+   * Stores the subprocess command, args, env, and model hint for
+   * spawning an external Agent Client Protocol agent.
+   */
+  acpConfig?: AcpAgentConfig;
 
   /**
    * Behavior when the user sends a message while the agent is still streaming.
@@ -480,7 +490,10 @@ export function isPiProvider(providerType: LlmProviderType): boolean {
  *   downside to defaulting to immediate steering.
  */
 export function defaultMidStreamBehavior(providerType: LlmProviderType): MidStreamBehavior {
-  return providerType === 'anthropic' ? 'queue' : 'steer';
+  // ACP agents don't have a native steer mechanism — queue mid-stream sends
+  // for the next turn (matching the Anthropic default).
+  if (providerType === 'anthropic' || providerType === 'acp') return 'queue';
+  return 'steer';
 }
 
 /**
@@ -585,6 +598,11 @@ export function getModelsForProviderType(providerType: LlmProviderType, piAuthPr
   // Pi: fetch models via registered resolver (avoids Pi SDK import in renderer)
   if (providerType === 'pi') {
     return _piModelResolver(piAuthProvider);
+  }
+
+  // ACP: model list is agent-defined; return empty (connection.models is used)
+  if (providerType === 'acp') {
+    return [];
   }
 
   // Anthropic uses Claude models with bare Anthropic IDs.
@@ -742,6 +760,7 @@ export function isValidProviderAuthCombination(
     anthropic: ['api_key', 'oauth'],
     pi: ['api_key', 'oauth', 'iam_credentials', 'environment', 'none'],
     pi_compat: ['api_key_with_endpoint', 'none'],
+    acp: ['none'],
   };
 
   return validCombinations[providerType]?.includes(authType) ?? false;

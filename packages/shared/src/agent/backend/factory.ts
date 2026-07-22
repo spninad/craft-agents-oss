@@ -60,9 +60,10 @@ import {
 import { anthropicDriver } from './internal/drivers/anthropic.ts';
 import { piDriver } from './internal/drivers/pi.ts';
 
-const DRIVER_REGISTRY: Record<AgentProvider, ProviderDriver> = {
+const DRIVER_REGISTRY: Partial<Record<AgentProvider, ProviderDriver>> = {
   anthropic: anthropicDriver,
   pi: piDriver,
+  // 'acp' is handled separately via createAcpBackend() — no driver entry
 };
 
 function getProviderDriver(provider: AgentProvider): ProviderDriver {
@@ -140,6 +141,12 @@ export function createBackend(config: BackendConfig): AgentBackend {
       // Auth is API key based via Pi's AuthStorage
       return new PiAgent(config);
 
+    case 'acp':
+      // AcpAgent bridges an external Agent Client Protocol subprocess.
+      // Lazily imported to keep the ACP SDK out of the renderer bundle.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      throw new Error('ACP backend must be created via createAcpBackend() to avoid bundling the ACP SDK in the renderer.');
+
     default:
       throw new Error(`Unknown provider: ${config.provider}`);
   }
@@ -162,6 +169,22 @@ export function createBackendFromResolvedContext(args: {
   providerOptions?: BackendProviderOptions;
 }): AgentBackend {
   const { context, coreConfig, hostRuntime, providerOptions } = args;
+
+  // ACP backend is created via a dedicated factory that spawns the subprocess.
+  // It doesn't use the driver registry (no Pi/Anthropic SDK runtime to resolve).
+  if (context.provider === 'acp') {
+    const config: ResolvedBackendConfig = {
+      ...coreConfig,
+      provider: 'acp',
+      providerType: context.connection?.providerType ?? 'acp',
+      authType: context.authType || getDefaultAuthType('acp'),
+      model: context.resolvedModel,
+      connectionSlug: context.connection?.slug,
+      runtime: {},
+    };
+    return createBackend(config);
+  }
+
   const { driver, resolvedPaths } = resolveDriverRuntime(context.provider, hostRuntime);
 
   const buildArgs = {
@@ -199,6 +222,8 @@ export function initializeBackendHostRuntime(args: {
   const { hostRuntime } = args;
 
   for (const provider of getAvailableProviders()) {
+    // ACP has no driver in the registry — skip it (handled via createAcpBackend)
+    if (!DRIVER_REGISTRY[provider]) continue;
     const { driver, resolvedPaths } = resolveDriverRuntime(provider, hostRuntime);
     driver.initializeHostRuntime?.({ hostRuntime, resolvedPaths });
   }
@@ -221,7 +246,7 @@ export function resolveBackendHostTooling(args: {
  * @returns Array of provider identifiers that have working implementations
  */
 export function getAvailableProviders(): AgentProvider[] {
-  return ['anthropic', 'pi'];
+  return ['anthropic', 'pi', 'acp'];
 }
 
 /**
@@ -258,6 +283,10 @@ export function providerTypeToAgentProvider(providerType: LlmProviderType): Agen
     case 'pi':
     case 'pi_compat':
       return 'pi';
+
+    // ACP (Agent Client Protocol) — external subprocess agent
+    case 'acp':
+      return 'acp';
 
     default:
       // Exhaustive check
@@ -588,6 +617,7 @@ export const BACKEND_CAPABILITIES: Record<AgentProvider, {
 }> = {
   anthropic: { needsHttpPoolServer: false },
   pi: { needsHttpPoolServer: false },
+  acp: { needsHttpPoolServer: false },
 };
 
 // ============================================================
@@ -604,6 +634,7 @@ export function getDefaultAuthType(provider: AgentProvider): LlmAuthType | undef
   switch (provider) {
     case 'anthropic': return undefined;
     case 'pi':        return 'api_key';
+    case 'acp':       return 'none';
     default:          return undefined;
   }
 }

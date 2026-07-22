@@ -22,12 +22,14 @@ import type { LlmProviderType, LlmConnection } from './llm-connections';
  * Providers that support automatic model fetching.
  * Compat providers are excluded — they point to arbitrary endpoints
  * (Ollama, OpenRouter, etc.) where users configure models manually.
+ * ACP is excluded — model lists are agent-defined and not fetchable via HTTP.
  *
  * Adding a new LlmProviderType without updating this type
  * will cause a compile error in the fetcher registry.
  */
 export type FetchableProvider = Exclude<LlmProviderType,
   | 'pi_compat'
+  | 'acp'
 >;
 
 /**

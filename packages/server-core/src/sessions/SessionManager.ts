@@ -2688,7 +2688,7 @@ export class SessionManager implements ISessionManager {
       branchFromSessionPath?: string
       branchFromSdkCwd?: string
       branchFromSdkTurnId?: string
-      sourceProvider?: 'anthropic' | 'pi'
+      sourceProvider?: 'anthropic' | 'pi' | 'acp'
     } | undefined
 
     if (options?.branchFromSessionId || options?.branchFromMessageId) {

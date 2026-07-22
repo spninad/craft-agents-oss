@@ -17,6 +17,7 @@ import type {
 import type { PermissionMode } from '../agent/mode-types'
 import type { ThinkingLevel } from '../agent/thinking-levels'
 import type { CustomEndpointConfig } from '../config/llm-connections'
+import type { AcpAgentConfig } from '../agent/acp/types'
 import type {
   AuthRequest as SharedAuthRequest,
   CredentialInputMode as SharedCredentialInputMode,
@@ -604,6 +605,10 @@ export interface LlmConnectionSetup {
    * When set, the UI shows this name instead of the raw model ID.
    */
   defaultModelDisplayName?: string | null
+  /**
+   * ACP agent config. Set when providerType is 'acp'.
+   */
+  acpConfig?: AcpAgentConfig | null
 }
 
 export interface TestLlmConnectionParams {
