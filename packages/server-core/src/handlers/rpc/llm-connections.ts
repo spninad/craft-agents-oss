@@ -415,10 +415,26 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
   })
 
   server.handle(RPC_CHANNELS.pi.GET_PROVIDER_MODELS, async (_ctx, provider: string) => {
-    const { getModels } = await import('@earendil-works/pi-ai/compat')
+    // Use the shared model resolver which applies the curated catalog for
+    // OpenAI/Codex providers, preventing deprecated models from reappearing.
+    const { getPiModelsForAuthProvider } = await import('@craft-agent/shared/config')
     try {
-      const models = getModels(provider as Parameters<typeof getModels>[0])
-      const sorted = [...models].sort((a, b) => b.cost.output - a.cost.output || b.cost.input - a.cost.input)
+      const models = getPiModelsForAuthProvider(provider)
+      if (models.length > 0) {
+        return {
+          models: models.map(m => ({
+            id: m.id,
+            name: m.name,
+            contextWindow: m.contextWindow,
+            reasoning: m.supportsThinking,
+          })),
+          totalCount: models.length,
+        }
+      }
+      // Fall back to direct SDK query for providers not in the curated list
+      const { getModels } = await import('@earendil-works/pi-ai/compat')
+      const sdkModels = getModels(provider as Parameters<typeof getModels>[0])
+      const sorted = [...sdkModels].sort((a, b) => b.cost.output - a.cost.output || b.cost.input - a.cost.input)
       return {
         models: sorted.map(m => ({
           id: m.id.startsWith('pi/') ? m.id : `pi/${m.id}`,
@@ -428,7 +444,7 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
           contextWindow: m.contextWindow,
           reasoning: m.reasoning,
         })),
-        totalCount: models.length,
+        totalCount: sdkModels.length,
       }
     } catch {
       return { models: [], totalCount: 0 }

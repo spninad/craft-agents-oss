@@ -58,6 +58,67 @@ const PI_EXCLUDED_MODELS: Set<string> = new Set([
   'codex-mini-latest',
 ]);
 
+// ============================================
+// Curated OpenAI / Codex Model Catalog
+// ============================================
+
+/**
+ * Curated model list for OpenAI and OpenAI-Codex providers.
+ *
+ * Replaces dynamic SDK discovery with a fixed set of current models so that:
+ *   - Deprecated models (gpt-5, gpt-5.1, gpt-5.2, gpt-5.5, o3, o4-mini, gpt-4o, ...)
+ *     are not reintroduced by a provider refresh.
+ *   - The catalog ordering is deterministic and matches the preferred defaults.
+ *
+ * Each entry uses the bare API model ID (without pi/ prefix); `getPiModelsForAuthProvider`
+ * adds the pi/ prefix when converting to ModelDefinition.
+ */
+const OPENAI_CURATED_MODELS: ModelDefinition[] = [
+  {
+    id: 'pi/gpt-5.6-luna',
+    name: 'GPT-5.6 Luna',
+    shortName: 'Luna',
+    description: 'OpenAI model via Craft Agents Backend',
+    provider: 'pi',
+    contextWindow: 400_000,
+  },
+  {
+    id: 'pi/gpt-5.6-terra',
+    name: 'GPT-5.6 Terra',
+    shortName: 'Terra',
+    description: 'OpenAI model via Craft Agents Backend',
+    provider: 'pi',
+    contextWindow: 400_000,
+  },
+  {
+    id: 'pi/gpt-5.6-sol',
+    name: 'GPT-5.6 Sol',
+    shortName: 'Sol',
+    description: 'OpenAI model via Craft Agents Backend',
+    provider: 'pi',
+    contextWindow: 400_000,
+  },
+  {
+    id: 'pi/gpt-5.4-nano',
+    name: 'GPT-5.4 Nano',
+    shortName: 'Nano',
+    description: 'OpenAI model via Craft Agents Backend',
+    provider: 'pi',
+    contextWindow: 400_000,
+  },
+  {
+    id: 'pi/gpt-5.4-mini',
+    name: 'GPT-5.4 Mini',
+    shortName: 'Mini',
+    description: 'OpenAI model via Craft Agents Backend',
+    provider: 'pi',
+    contextWindow: 400_000,
+  },
+];
+
+/** Providers that use the curated OpenAI model catalog instead of dynamic discovery. */
+const CURATED_OPENAI_PROVIDERS: Set<string> = new Set(['openai', 'openai-codex']);
+
 /**
  * Prefixes to EXCLUDE from the Pi model list.
  * Keep this list narrow and intentional.
@@ -96,8 +157,17 @@ function isBareBedrockClaudeModel(modelId: string): boolean {
 
 /**
  * Get Pi models for a specific auth provider directly from the Pi SDK.
+ *
+ * For OpenAI and OpenAI-Codex providers, returns a curated static catalog
+ * instead of dynamic SDK discovery. This ensures deprecated models are not
+ * reintroduced by a provider refresh and the catalog ordering is deterministic.
  */
 export function getPiModelsForAuthProvider(piAuthProvider: string): ModelDefinition[] {
+  // Curated catalog for OpenAI / Codex providers — overrides dynamic discovery
+  if (CURATED_OPENAI_PROVIDERS.has(piAuthProvider)) {
+    return OPENAI_CURATED_MODELS;
+  }
+
   try {
     const models = getModels(piAuthProvider as KnownProvider);
     if (models.length > 0) {
@@ -117,10 +187,18 @@ export function getPiModelsForAuthProvider(piAuthProvider: string): ModelDefinit
 
 /**
  * Get all Pi models across all providers from the SDK.
+ *
+ * OpenAI and OpenAI-Codex providers use the curated static catalog instead
+ * of dynamic discovery to prevent deprecated models from reappearing.
  */
 export function getAllPiModels(): ModelDefinition[] {
   const allModels: ModelDefinition[] = [];
   for (const provider of getProviders()) {
+    // Use curated catalog for OpenAI / Codex providers
+    if (CURATED_OPENAI_PROVIDERS.has(provider)) {
+      allModels.push(...OPENAI_CURATED_MODELS);
+      continue;
+    }
     try {
       const models = getModels(provider);
       allModels.push(...models
