@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils"
 import { Check, CreditCard, Key, Cpu } from "lucide-react"
 import { StepFormLayout, BackButton, ContinueButton } from "./primitives"
 import type { LlmAuthType, LlmProviderType } from "@craft-agent/shared/config/llm-connections"
+import { useFeatureFlags } from "@/hooks/useFeatureFlags"
 
 /** Provider segment for the segmented control */
 export type ProviderSegment = 'anthropic' | 'pi'
@@ -143,16 +144,16 @@ function ProviderSegmentedControl({
   activeSegment,
   onSegmentChange,
   segmentLabels,
+  visibleSegments,
 }: {
   activeSegment: ProviderSegment
   onSegmentChange: (segment: ProviderSegment) => void
   segmentLabels: Record<ProviderSegment, string>
+  visibleSegments: ProviderSegment[]
 }) {
-  const segments: ProviderSegment[] = ['anthropic', 'pi']
-
   return (
     <div className="flex rounded-xl bg-foreground/[0.03] p-1 mb-4">
-      {segments.map((segment) => (
+      {visibleSegments.map((segment) => (
         <button
           key={segment}
           onClick={() => onSegmentChange(segment)}
@@ -186,7 +187,11 @@ export function APISetupStep({
   initialSegment = 'anthropic',
 }: APISetupStepProps) {
   const { t } = useTranslation()
-  const [activeSegment, setActiveSegment] = useState<ProviderSegment>(initialSegment)
+  const featureFlags = useFeatureFlags()
+  const anthropicEnabled = featureFlags.anthropic
+  const [activeSegment, setActiveSegment] = useState<ProviderSegment>(
+    initialSegment === 'anthropic' && !anthropicEnabled ? 'pi' : initialSegment
+  )
 
   const SEGMENT_LABELS: Record<ProviderSegment, string> = {
     anthropic: t("onboarding.apiSetup.claude"),
@@ -236,8 +241,11 @@ export function APISetupStep({
     },
   ]
 
-  // Filter options based on active segment
-  const filteredOptions = API_SETUP_OPTIONS.filter(o => o.providerType === activeSegment)
+  // Filter options based on active segment, excluding Anthropic when disabled
+  const visibleOptions = API_SETUP_OPTIONS.filter(o =>
+    o.providerType === activeSegment && (anthropicEnabled || o.providerType !== 'anthropic')
+  )
+  const filteredOptions = visibleOptions
 
   // Handle segment change - clear selection if it doesn't belong to new segment
   const handleSegmentChange = (segment: ProviderSegment) => {
@@ -262,6 +270,7 @@ export function APISetupStep({
         activeSegment={activeSegment}
         onSegmentChange={handleSegmentChange}
         segmentLabels={SEGMENT_LABELS}
+        visibleSegments={anthropicEnabled ? ['anthropic', 'pi'] : ['pi']}
       />
 
       {/* Segment description */}

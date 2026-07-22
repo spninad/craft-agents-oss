@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils"
 import { Key, Monitor } from "lucide-react"
 import { CraftAgentsSymbol } from "@/components/icons/CraftAgentsSymbol"
 import { StepFormLayout } from "./primitives"
+import { useFeatureFlags } from "@/hooks/useFeatureFlags"
 
 import claudeIcon from "@/assets/provider-icons/claude.svg"
 import openaiIcon from "@/assets/provider-icons/openai.svg"
@@ -44,6 +45,7 @@ interface ProviderSelectStepProps {
  */
 export function ProviderSelectStep({ onSelect, onSkip }: ProviderSelectStepProps) {
   const { t } = useTranslation()
+  const featureFlags = useFeatureFlags()
 
   const PROVIDER_OPTIONS: ProviderOption[] = [
     {
@@ -76,7 +78,7 @@ export function ProviderSelectStep({ onSelect, onSkip }: ProviderSelectStepProps
       description: 'Run models locally with Ollama.',
       icon: PROVIDER_ICONS.local,
     },
-  ]
+  ].filter(o => featureFlags.anthropic || o.id !== 'claude')
 
   return (
     <StepFormLayout

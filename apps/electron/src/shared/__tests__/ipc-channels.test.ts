@@ -248,6 +248,7 @@ const EXPECTED_CHANNELS: string[] = [
   'sessions:unwatchFiles',
   'sessions:watchFiles',
   'settings:getDefaultThinkingLevel',
+  'settings:getFeatureFlags',
   'settings:getNetworkProxy',
   'settings:getServerConfig',
   'settings:getServerStatus',

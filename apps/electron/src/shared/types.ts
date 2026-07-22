@@ -589,6 +589,14 @@ export interface ElectronAPI {
   getNetworkProxySettings(): Promise<NetworkProxySettings | undefined>
   setNetworkProxySettings(settings: NetworkProxySettings): Promise<void>
 
+  // Feature flags (server-side runtime flags)
+  getFeatureFlags(): Promise<{
+    anthropic: boolean
+    developerFeedback: boolean
+    craftAgentsCli: boolean
+    embeddedServer: boolean
+  }>
+
   refreshBadge(): Promise<void>
   setDockIconWithBadge(dataUrl: string): Promise<void>
   onBadgeDraw(callback: (data: { count: number; iconDataUrl: string }) => void): () => void

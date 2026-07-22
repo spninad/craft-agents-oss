@@ -2,13 +2,14 @@ import { RPC_CHANNELS, type LlmConnectionSetup } from '@craft-agent/shared/proto
 import { getLlmConnections, getLlmConnection, addLlmConnection, updateLlmConnection, deleteLlmConnection, getDefaultLlmConnection, setDefaultLlmConnection, touchLlmConnection, isCompatProvider, isAnthropicProvider, getDefaultModelsForConnection, getDefaultModelForConnection, type LlmConnection, type LlmConnectionWithStatus, toBedrockNativeId, deriveBedrockRegionPrefix } from '@craft-agent/shared/config'
 import { getCredentialManager } from '@craft-agent/shared/credentials'
 import { setSetupDeferred } from '@craft-agent/shared/config/storage'
+import { isAnthropicEnabled } from '@craft-agent/shared/feature-flags'
 import {
   resolveSetupTestConnectionHint,
   testBackendConnection,
   validateStoredBackendConnection,
 } from '@craft-agent/shared/agent/backend'
 import { getModelRefreshService } from '@craft-agent/server-core/model-fetchers'
-import { parseTestConnectionError, createBuiltInConnection, validateModelList, piAuthProviderDisplayName, validateSetupTestInput, setupTestRequiresApiKey, resolveCustomEndpointSetup } from '@craft-agent/server-core/domain'
+import { parseTestConnectionError, createBuiltInConnection, validateModelList, piAuthProviderDisplayName, validateSetupTestInput, setupTestRequiresApiKey, resolveCustomEndpointSetup, BUILT_IN_CONNECTION_TEMPLATES } from '@craft-agent/server-core/domain'
 import { getWorkspaceOrThrow, buildBackendHostRuntimeContext } from '@craft-agent/server-core/handlers'
 import { pushTyped, type RpcServer } from '@craft-agent/server-core/transport'
 import type { HandlerDeps } from '../handler-deps'
@@ -51,6 +52,38 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
   // Unified handler for LLM connection setup
   server.handle(RPC_CHANNELS.settings.SETUP_LLM_CONNECTION, async (_ctx, setup: LlmConnectionSetup): Promise<{ success: boolean; error?: string }> => {
     try {
+      // Enforce Anthropic feature flag — reject setup of direct Anthropic connections
+      // when the flag is disabled. Existing connections are preserved (just unavailable).
+      if (!isAnthropicEnabled()) {
+        const existing = getLlmConnection(setup.slug)
+        const effectiveProviderType = existing?.providerType
+        if (effectiveProviderType === 'anthropic' && existing?.authType !== 'oauth') {
+          // Allow re-configuring an existing Anthropic connection to a custom endpoint
+          // (which switches providerType to pi_compat), but reject pure Anthropic setup.
+          if (!setup.baseUrl?.trim() && !setup.customEndpoint) {
+            return { success: false, error: 'Anthropic connections are temporarily disabled.' }
+          }
+        } else if (effectiveProviderType === 'anthropic' && existing?.authType === 'oauth') {
+          // OAuth Anthropic connections (Claude Max) — reject re-auth when disabled
+          if (!setup.baseUrl?.trim() && !setup.customEndpoint) {
+            return { success: false, error: 'Anthropic connections are temporarily disabled.' }
+          }
+        } else if (!existing) {
+          // New connection — check if the template would create an Anthropic provider
+          const baseSlug = setup.slug.replace(/-\d+$/, '')
+          const template = BUILT_IN_CONNECTION_TEMPLATES[setup.slug] ?? BUILT_IN_CONNECTION_TEMPLATES[baseSlug]
+          if (template) {
+            const hasCustomEndpoint = !!setup.baseUrl?.trim()
+            const templateProviderType = typeof template.providerType === 'function'
+              ? template.providerType(hasCustomEndpoint)
+              : template.providerType
+            if (templateProviderType === 'anthropic' && !hasCustomEndpoint) {
+              return { success: false, error: 'Anthropic connections are temporarily disabled.' }
+            }
+          }
+        }
+      }
+
       const manager = getCredentialManager()
 
       // Ensure connection exists in config
@@ -318,6 +351,12 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
     const trimmedKey = apiKey?.trim() ?? ''
     const allowEmptyApiKey = !setupTestRequiresApiKey(baseUrl)
 
+    // Enforce Anthropic feature flag — reject connection tests for direct Anthropic
+    // provider when disabled. Custom endpoints (pi_compat) are still allowed.
+    if (!isAnthropicEnabled() && provider === 'anthropic' && !baseUrl?.trim() && !customEndpoint) {
+      return { success: false, error: 'Anthropic connections are temporarily disabled.' }
+    }
+
     if (!trimmedKey && !allowEmptyApiKey) {
       return { success: false, error: 'API key is required' }
     }
@@ -410,10 +449,22 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
     const connections = getLlmConnections()
     const credentialManager = getCredentialManager()
     const defaultSlug = getDefaultLlmConnection()
+    const anthropicDisabled = !isAnthropicEnabled()
 
     return Promise.all(connections.map(async (conn): Promise<LlmConnectionWithStatus> => {
       // Check if credentials exist for this connection
       const hasCredentials = await credentialManager.hasLlmCredentials(conn.slug, conn.authType)
+      // When Anthropic feature flag is off, mark direct Anthropic connections as
+      // unavailable (not authenticated) so the UI hides/disables them. Config and
+      // credentials are preserved for when the flag is re-enabled.
+      if (anthropicDisabled && isAnthropicProvider(conn.providerType)) {
+        return {
+          ...conn,
+          isAuthenticated: false,
+          authError: 'Anthropic connections are temporarily disabled.',
+          isDefault: conn.slug === defaultSlug,
+        }
+      }
       return {
         ...conn,
         isAuthenticated: conn.authType === 'none' || hasCredentials,

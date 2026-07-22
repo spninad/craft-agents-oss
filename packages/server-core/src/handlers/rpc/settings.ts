@@ -40,6 +40,7 @@ export const HANDLED_CHANNELS = [
   RPC_CHANNELS.tools.GET_BROWSER_TOOL_ENABLED,
   RPC_CHANNELS.tools.SET_BROWSER_TOOL_ENABLED,
   RPC_CHANNELS.settings.GET_NETWORK_PROXY,
+  RPC_CHANNELS.settings.GET_FEATURE_FLAGS,
   RPC_CHANNELS.dialog.OPEN_FOLDER,
   RPC_CHANNELS.rtk.GET_ENABLED,
   RPC_CHANNELS.rtk.SET_ENABLED,
@@ -367,5 +368,19 @@ export function registerSettingsHandlers(server: RpcServer, deps: HandlerDeps): 
   server.handle(RPC_CHANNELS.settings.GET_NETWORK_PROXY, async () => {
     const { getNetworkProxySettings } = await import('@craft-agent/shared/config/storage')
     return getNetworkProxySettings()
+  })
+
+  // ============================================================
+  // Feature Flags (server-side runtime flags exposed to clients)
+  // ============================================================
+
+  server.handle(RPC_CHANNELS.settings.GET_FEATURE_FLAGS, async () => {
+    const { FEATURE_FLAGS } = await import('@craft-agent/shared/feature-flags')
+    return {
+      anthropic: FEATURE_FLAGS.anthropic,
+      developerFeedback: FEATURE_FLAGS.developerFeedback,
+      craftAgentsCli: FEATURE_FLAGS.craftAgentsCli,
+      embeddedServer: FEATURE_FLAGS.embeddedServer,
+    }
   })
 }

@@ -48,6 +48,7 @@ import {
   SettingsToggle,
 } from '@/components/settings'
 import { useOnboarding } from '@/hooks/useOnboarding'
+import { useFeatureFlags } from '@/hooks/useFeatureFlags'
 import { useWorkspaceIcon } from '@/hooks/useWorkspaceIcon'
 import { OnboardingWizard, type ApiSetupMethod } from '@/components/onboarding'
 import { RenameDialog } from '@/components/ui/rename-dialog'
@@ -625,7 +626,17 @@ function getApiKeyMethodForConnection(conn: LlmConnectionWithStatus): ApiSetupMe
 
 export default function AiSettingsPage() {
   const { t } = useTranslation()
-  const { llmConnections, refreshLlmConnections, activeWorkspaceId } = useAppShellContext()
+  const { llmConnections: rawLlmConnections, refreshLlmConnections, activeWorkspaceId } = useAppShellContext()
+  const featureFlags = useFeatureFlags()
+  // Filter out Anthropic connections when the feature flag is disabled.
+  // Existing connections are preserved in storage (just hidden from the UI);
+  // sessions locked to them show the unavailable-connection experience.
+  const llmConnections = useMemo(
+    () => featureFlags.anthropic
+      ? rawLlmConnections
+      : rawLlmConnections.filter(c => c.providerType !== 'anthropic'),
+    [rawLlmConnections, featureFlags.anthropic],
+  )
 
   // API Setup overlay state
   const [showApiSetup, setShowApiSetup] = useState(false)

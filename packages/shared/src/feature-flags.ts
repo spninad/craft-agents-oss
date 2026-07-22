@@ -59,6 +59,20 @@ export function isEmbeddedServerEnabled(): boolean {
   return false;
 }
 
+/**
+ * Runtime-evaluated check for direct Anthropic (Claude) connections.
+ *
+ * Defaults to disabled. Override with CRAFT_FEATURE_ANTHROPIC=1|0.
+ * When disabled, Anthropic connection setup, validation, and session
+ * creation are rejected server-side, and existing Anthropic connections
+ * are marked unavailable (configuration and credentials are preserved).
+ */
+export function isAnthropicEnabled(): boolean {
+  const override = parseBooleanEnv(getEnv('CRAFT_FEATURE_ANTHROPIC'));
+  if (override !== undefined) return override;
+  return false;
+}
+
 export const FEATURE_FLAGS = {
   /** Enable Opus 4.7 fast mode (speed:"fast" + beta header). 6x pricing. */
   fastMode: false,
@@ -86,5 +100,16 @@ export const FEATURE_FLAGS = {
    */
   get embeddedServer(): boolean {
     return isEmbeddedServerEnabled();
+  },
+  /**
+   * Enable direct Anthropic (Claude) connections.
+   *
+   * Defaults to disabled. Override with CRAFT_FEATURE_ANTHROPIC=1|0.
+   * When disabled, Anthropic connection setup, validation, and session
+   * creation are rejected server-side, and existing Anthropic connections
+   * are marked unavailable (configuration and credentials are preserved).
+   */
+  get anthropic(): boolean {
+    return isAnthropicEnabled();
   },
 } as const;
