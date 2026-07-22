@@ -286,6 +286,11 @@ export function CompactModelSelector({
                             const modelName = typeof model === 'string'
                               ? stripPiPrefixForDisplay(getModelShortName(model))
                               : (model.name ?? stripPiPrefixForDisplay(model.id))
+                            // Apply per-connection display name override for the default model
+                            const effectiveModelName =
+                              (conn.defaultModelDisplayName && modelId === conn.defaultModel)
+                                ? conn.defaultModelDisplayName
+                                : modelName
                             const isSelectedModel =
                               isCurrentConnection && currentModel === modelId
                             const showVision = isCompatProvider(conn.providerType)
@@ -302,7 +307,7 @@ export function CompactModelSelector({
                                       : 'hover:bg-foreground/5',
                                   )}
                                 >
-                                  <span className="text-sm font-medium truncate">{modelName}</span>
+                                  <span className="text-sm font-medium truncate">{effectiveModelName}</span>
                                   <div className="flex items-center gap-1 ml-3 shrink-0">
                                     {showVision && (
                                       <VisionToggle
@@ -336,6 +341,11 @@ export function CompactModelSelector({
               const modelName = typeof model === 'string'
                 ? stripPiPrefixForDisplay(getModelShortName(model))
                 : (model.name ?? stripPiPrefixForDisplay(model.id))
+              // Apply per-connection display name override for the default model
+              const effectiveModelName =
+                effectiveConnectionDetails?.defaultModelDisplayName && modelId === effectiveConnectionDetails.defaultModel
+                  ? effectiveConnectionDetails.defaultModelDisplayName
+                  : modelName
               const isSelected = currentModel === modelId
               const descriptionKey =
                 typeof model !== 'string' && 'descriptionKey' in model
@@ -362,7 +372,7 @@ export function CompactModelSelector({
                     )}
                   >
                     <div className="min-w-0">
-                      <div className="text-sm font-medium truncate">{modelName}</div>
+                      <div className="text-sm font-medium truncate">{effectiveModelName}</div>
                       {description && (
                         <div className="text-xs text-foreground/50 truncate">
                           {description}

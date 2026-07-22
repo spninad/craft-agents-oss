@@ -47,7 +47,7 @@ export function ProviderSelectStep({ onSelect, onSkip }: ProviderSelectStepProps
   const { t } = useTranslation()
   const featureFlags = useFeatureFlags()
 
-  const PROVIDER_OPTIONS: ProviderOption[] = [
+  const PROVIDER_OPTIONS: ProviderOption[] = ([
     {
       id: 'claude',
       name: t("onboarding.providerSelect.claudeProMax"),
@@ -78,7 +78,7 @@ export function ProviderSelectStep({ onSelect, onSkip }: ProviderSelectStepProps
       description: 'Run models locally with Ollama.',
       icon: PROVIDER_ICONS.local,
     },
-  ].filter(o => featureFlags.anthropic || o.id !== 'claude')
+  ] as ProviderOption[]).filter(o => featureFlags.anthropic || o.id !== 'claude')
 
   return (
     <StepFormLayout

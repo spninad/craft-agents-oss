@@ -129,6 +129,9 @@ export function registerLlmConnectionsHandlers(server: RpcServer, deps: HandlerD
       if (setup.defaultModel !== undefined) {
         updates.defaultModel = setup.defaultModel ?? undefined
       }
+      if (setup.defaultModelDisplayName !== undefined) {
+        updates.defaultModelDisplayName = setup.defaultModelDisplayName ?? undefined
+      }
       if (setup.models !== undefined) {
         updates.models = setup.models ?? undefined
       }

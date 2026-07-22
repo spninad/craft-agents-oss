@@ -599,6 +599,11 @@ export interface LlmConnectionSetup {
    * persists for both new and re-auth connections. Optional and fail-soft.
    */
   oauthIdentity?: ClaudeOAuthIdentityDto
+  /**
+   * Optional display name override for the default model.
+   * When set, the UI shows this name instead of the raw model ID.
+   */
+  defaultModelDisplayName?: string | null
 }
 
 export interface TestLlmConnectionParams {

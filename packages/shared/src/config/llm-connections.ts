@@ -161,6 +161,13 @@ export interface LlmConnection {
   defaultModel?: string;
 
   /**
+   * Optional display name override for the default model.
+   * When set, the UI shows this name instead of the raw model ID.
+   * Useful for custom API endpoints where the model ID is opaque (e.g. "gpt-4o-mini-2024-07-18").
+   */
+  defaultModelDisplayName?: string;
+
+  /**
    * Ownership mode for the model list.
    * - automaticallySyncedFromProvider: provider defaults are kept in sync.
    * - userDefined3Tier: preserve user-selected Best/Balanced/Fast list.

@@ -41,6 +41,8 @@ export interface ApiKeySubmitData {
   apiKey: string
   baseUrl?: string
   connectionDefaultModel?: string
+  /** Optional display name override for the default model */
+  defaultModelDisplayName?: string
   models?: string[]
   piAuthProvider?: string
   modelSelectionMode?: 'automaticallySyncedFromProvider' | 'userDefined3Tier'
@@ -76,6 +78,7 @@ export interface ApiKeyInputProps {
     apiKey?: string
     baseUrl?: string
     connectionDefaultModel?: string
+    defaultModelDisplayName?: string
     activePreset?: string
     models?: string[]
     /** Pre-fill the protocol toggle for custom endpoints */
@@ -201,6 +204,7 @@ export function ApiKeyInput({
     initialPreset !== 'custom' ? initialPreset : defaultPreset.key
   )
   const [connectionDefaultModel, setConnectionDefaultModel] = useState(initialValues?.connectionDefaultModel ?? '')
+  const [defaultModelDisplayName, setDefaultModelDisplayName] = useState(initialValues?.defaultModelDisplayName ?? '')
   const [customApi, setCustomApi] = useState<CustomEndpointApi>(initialValues?.customApi ?? 'openai-completions')
   const [modelError, setModelError] = useState<string | null>(null)
 
@@ -349,6 +353,7 @@ export function ApiKeyInput({
         apiKey: apiKey.trim(),
         baseUrl: baseUrl.trim() || undefined,
         connectionDefaultModel: bestModel,
+        defaultModelDisplayName: defaultModelDisplayName.trim() || undefined,
         models,
         piAuthProvider: effectivePiAuthProvider,
         modelSelectionMode: 'userDefined3Tier',
@@ -381,6 +386,7 @@ export function ApiKeyInput({
           },
         } : {}),
         connectionDefaultModel: parsedModels[0],
+        defaultModelDisplayName: defaultModelDisplayName.trim() || undefined,
         models: parsedModels.length > 0 ? parsedModels : undefined,
       })
       return
@@ -412,6 +418,7 @@ export function ApiKeyInput({
       apiKey: apiKey.trim(),
       baseUrl: isUsingDefaultEndpoint ? undefined : effectiveBaseUrl,
       connectionDefaultModel: parsedModels[0],
+      defaultModelDisplayName: defaultModelDisplayName.trim() || undefined,
       models: parsedModels.length > 0 ? parsedModels : undefined,
       piAuthProvider: resolvedPiAuthProvider,
       modelSelectionMode: isPiApiKeyFlow
@@ -819,6 +826,28 @@ export function ApiKeyInput({
               Required for custom endpoints. Use the provider-specific model ID.
             </p>
           )}
+          {/* Optional display name override for the default model */}
+          <Label htmlFor="default-model-display-name" className="text-muted-foreground font-normal pt-2">
+            Display Name{' '}
+            <span className="text-foreground/30">· optional</span>
+          </Label>
+          <div className={cn(
+            "rounded-md shadow-minimal transition-colors",
+            "bg-foreground-2 focus-within:bg-background",
+          )}>
+            <Input
+              id="default-model-display-name"
+              type="text"
+              value={defaultModelDisplayName}
+              onChange={(e) => setDefaultModelDisplayName(e.target.value)}
+              placeholder="Friendly name shown in the model picker (e.g. 'My Custom GPT')"
+              className="border-0 bg-transparent shadow-none"
+              disabled={isDisabled}
+            />
+          </div>
+          <p className="text-xs text-foreground/30">
+            Shown in the model picker instead of the raw model ID when set.
+          </p>
         </div>
       )}
 
