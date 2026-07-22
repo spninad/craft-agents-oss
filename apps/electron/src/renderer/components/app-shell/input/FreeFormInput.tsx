@@ -372,7 +372,7 @@ export function FreeFormInput({
   // Disable thinking selector when the current model explicitly doesn't support it
   const thinkingDisabled = React.useMemo(() => {
     const model = availableModels.find(m => typeof m !== 'string' && m.id === currentModel)
-    return typeof model !== 'string' && model?.supportsThinking === false
+    return !!model && typeof model !== 'string' && 'supportsThinking' in model && model.supportsThinking === false
   }, [availableModels, currentModel])
 
   // Get display name for current model (full name, not short name)

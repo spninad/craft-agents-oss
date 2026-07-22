@@ -6,7 +6,7 @@ import { CredentialsStep, type CredentialStatus } from "./CredentialsStep"
 import { LocalModelStep, type LocalModelSubmitData } from "./LocalModelStep"
 import { CompletionStep } from "./CompletionStep"
 import { GitBashWarning, type GitBashStatus } from "./GitBashWarning"
-import type { ApiKeySubmitData, AcpAgentSubmitData } from "../apisetup"
+import type { ApiKeySubmitData, AcpAgentSubmitData, ModelEntry } from "../apisetup"
 import type { CustomEndpointApi } from '@config/llm-connections'
 
 export type OnboardingStep =
@@ -74,7 +74,7 @@ interface OnboardingWizardProps {
     connectionDefaultModel?: string
     defaultModelDisplayName?: string
     activePreset?: string
-    models?: string[]
+    models?: ModelEntry[]
     customApi?: CustomEndpointApi
     acpConfig?: {
       command?: string

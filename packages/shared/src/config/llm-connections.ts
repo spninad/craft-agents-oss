@@ -19,6 +19,28 @@ import {
 import type { CredentialManager } from '../credentials/manager.ts';
 import type { AcpAgentConfig } from '../agent/acp/types.ts';
 
+/**
+ * A lightweight model entry for custom endpoints — just an ID with optional
+ * display name and capability hints. Unlike `ModelDefinition`, this does not
+ * require `shortName`, `description`, `provider`, or `contextWindow`.
+ *
+ * Used in `LlmConnection.models` and `LlmConnectionSetup.models` for
+ * user-configured arbitrary API endpoints (e.g. Hugging Face, OpenRouter)
+ * where the user enters model IDs and optional display names manually.
+ */
+export interface CustomModelEntry {
+  id: string;
+  /** Optional display name shown in the model picker instead of the raw ID */
+  name?: string;
+  /** Maximum context window in tokens */
+  contextWindow?: number;
+  /** Whether this model supports image input */
+  supportsImages?: boolean;
+}
+
+/** Union type for model entries stored on a connection. */
+export type ConnectionModelEntry = ModelDefinition | CustomModelEntry | string;
+
 // ============================================================
 // Pi Model Resolver (dependency injection to avoid Pi SDK in renderer)
 // ============================================================
@@ -158,7 +180,7 @@ export interface LlmConnection {
   authType: LlmAuthType;
 
   /** Override available models (for custom endpoints that don't support model listing) */
-  models?: Array<ModelDefinition | string>;
+  models?: Array<ConnectionModelEntry>;
 
   /** Default model for this connection */
   defaultModel?: string;
@@ -310,12 +332,12 @@ function findSmallModel(
 ): string | undefined {
   if (!connection.models || connection.models.length === 0) return undefined;
 
-  const toId = (m: ModelDefinition | string) => typeof m === 'string' ? m : m.id;
+  const toId = (m: ConnectionModelEntry) => typeof m === 'string' ? m : m.id;
 
-  const toSearchStr = (m: ModelDefinition | string) =>
-    typeof m === 'string' ? m.toLowerCase() : `${m.id} ${m.name} ${m.shortName}`.toLowerCase();
+  const toSearchStr = (m: ConnectionModelEntry) =>
+    typeof m === 'string' ? m.toLowerCase() : `${m.id} ${'name' in m ? m.name : ''} ${'shortName' in m ? m.shortName : ''}`.toLowerCase();
 
-  const isAllowedModel = (m: ModelDefinition | string): boolean =>
+  const isAllowedModel = (m: ConnectionModelEntry): boolean =>
     !isDeniedMiniModelId(toId(m), connection.piAuthProvider);
 
   // Provider-aware keyword search
@@ -536,18 +558,18 @@ export function setModelSupportsImages(
   enabled: boolean,
 ): LlmConnection {
   if (!connection.models) return connection;
-  const idOf = (m: ModelDefinition | string) => (typeof m === 'string' ? m : m.id);
+  const idOf = (m: ConnectionModelEntry) => (typeof m === 'string' ? m : m.id);
   const idx = connection.models.findIndex(m => idOf(m) === modelId);
   if (idx === -1) return connection;
 
   const entry = connection.models[idx]!;
   const nextEntry =
     typeof entry === 'string'
-      ? { id: entry, name: entry, shortName: entry, supportsImages: enabled }
+      ? { id: entry, name: entry, supportsImages: enabled }
       : { ...entry, supportsImages: enabled };
 
   const nextModels = connection.models.slice();
-  nextModels[idx] = nextEntry as ModelDefinition;
+  nextModels[idx] = nextEntry as ConnectionModelEntry;
   return { ...connection, models: nextModels };
 }
 
@@ -643,7 +665,7 @@ export const PI_PREFERRED_DEFAULTS: Record<string, string[]> = {
   'amazon-bedrock': ['claude-opus-4-8', 'claude-opus-4-7', 'claude-sonnet-5', 'claude-sonnet-4-6', 'claude-haiku-4-5'],
 };
 
-export function getDefaultModelsForConnection(providerType: LlmProviderType, piAuthProvider?: string): Array<ModelDefinition | string> {
+export function getDefaultModelsForConnection(providerType: LlmProviderType, piAuthProvider?: string): Array<ConnectionModelEntry> {
   if (providerType === 'pi') {
     const models = _piModelResolver(piAuthProvider);
     // Sort preferred defaults first so getDefaultModelForConnection picks a modern model.

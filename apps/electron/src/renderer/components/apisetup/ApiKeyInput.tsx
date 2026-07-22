@@ -15,6 +15,7 @@ import { useTranslation } from "react-i18next"
 import { Command as CommandPrimitive } from "cmdk"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -37,13 +38,16 @@ export type ApiKeyStatus = 'idle' | 'validating' | 'success' | 'error'
 
 export type { CustomEndpointApi }
 
+/** A model entry — either a bare ID string or an object with id + optional display name. */
+export type ModelEntry = string | { id: string; name?: string; contextWindow?: number; supportsImages?: boolean }
+
 export interface ApiKeySubmitData {
   apiKey: string
   baseUrl?: string
   connectionDefaultModel?: string
   /** Optional display name override for the default model */
   defaultModelDisplayName?: string
-  models?: string[]
+  models?: ModelEntry[]
   piAuthProvider?: string
   modelSelectionMode?: 'automaticallySyncedFromProvider' | 'userDefined3Tier'
   /** Custom endpoint protocol — set when user configures an arbitrary API endpoint */
@@ -80,7 +84,7 @@ export interface ApiKeyInputProps {
     connectionDefaultModel?: string
     defaultModelDisplayName?: string
     activePreset?: string
-    models?: string[]
+    models?: ModelEntry[]
     /** Pre-fill the protocol toggle for custom endpoints */
     customApi?: CustomEndpointApi
   }
@@ -174,6 +178,44 @@ function parseModelList(value: string): string[] {
     .filter(Boolean)
 }
 
+/**
+ * Parse a multi-line model entry text into ModelEntry objects.
+ *
+ * Each line is one model. Lines support `id | Display Name` format:
+ *   meta-llama/Llama-3.1-8B-Instruct | Llama 3.1 8B
+ *   meta-llama/Llama-3.1-70B-Instruct
+ *   mistralai/Mistral-7B-Instruct-v0.3 | Mistral 7B
+ *
+ * Lines without a `|` separator are treated as bare model ID strings.
+ * The `|` separator is chosen because model IDs never contain it.
+ */
+function parseModelEntries(value: string): ModelEntry[] {
+  return value
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const pipeIdx = line.indexOf('|')
+      if (pipeIdx === -1) return line
+      const id = line.slice(0, pipeIdx).trim()
+      const name = line.slice(pipeIdx + 1).trim()
+      if (!id) return ''
+      return name ? { id, name } : id
+    })
+    .filter(Boolean) as ModelEntry[]
+}
+
+/** Serialize ModelEntry[] back into the textarea format (id | name per line). */
+function serializeModelEntries(entries: ModelEntry[] | undefined): string {
+  if (!entries || entries.length === 0) return ''
+  return entries
+    .map((e) => {
+      if (typeof e === 'string') return e
+      return e.name ? `${e.id} | ${e.name}` : e.id
+    })
+    .join('\n')
+}
+
 // ============================================================
 // Pi model tier selection (for providers with many models)
 // ============================================================
@@ -203,7 +245,15 @@ export function ApiKeyInput({
   const [lastNonCustomPreset, setLastNonCustomPreset] = useState<PresetKey | null>(
     initialPreset !== 'custom' ? initialPreset : defaultPreset.key
   )
-  const [connectionDefaultModel, setConnectionDefaultModel] = useState(initialValues?.connectionDefaultModel ?? '')
+  // For custom endpoints, the textarea holds multi-line "id | name" entries.
+  // For Bedrock, it holds comma-separated model IDs.
+  // Hydrate from initialValues.models (serialized) when available, otherwise from
+  // the legacy connectionDefaultModel string.
+  const [connectionDefaultModel, setConnectionDefaultModel] = useState(
+    initialValues?.models && initialValues.models.length > 0
+      ? serializeModelEntries(initialValues.models)
+      : (initialValues?.connectionDefaultModel ?? '')
+  )
   const [defaultModelDisplayName, setDefaultModelDisplayName] = useState(initialValues?.defaultModelDisplayName ?? '')
   const [customApi, setCustomApi] = useState<CustomEndpointApi>(initialValues?.customApi ?? 'openai-completions')
   const [modelError, setModelError] = useState<string | null>(null)
@@ -256,7 +306,8 @@ export function ApiKeyInput({
       setPiModels(result.models)
 
       if (hydratedTierProviderRef.current !== provider) {
-        const tiers = resolveTierModels(result.models, provider === initialPreset ? initialValues?.models : undefined)
+        const initialModelIds = initialValues?.models?.map(m => typeof m === 'string' ? m : m.id)
+        const tiers = resolveTierModels(result.models, provider === initialPreset ? initialModelIds : undefined)
         setBestModel(tiers.best)
         setDefaultModel(tiers.default_)
         setCheapModel(tiers.cheap)
@@ -394,7 +445,8 @@ export function ApiKeyInput({
 
     const effectiveBaseUrl = baseUrl.trim()
 
-    const parsedModels = parseModelList(connectionDefaultModel)
+    const parsedModelEntries = parseModelEntries(connectionDefaultModel)
+    const parsedModels = parsedModelEntries  // ModelEntry[] (string | { id, name })
 
     const isUsingDefaultEndpoint = isDefaultProviderPreset || !effectiveBaseUrl
     const requiresModel = !isDefaultProviderPreset && !!effectiveBaseUrl
@@ -414,10 +466,14 @@ export function ApiKeyInput({
       fallbackPiAuthProvider: effectivePiAuthProvider,
     })
 
+    const firstModelId = parsedModels.length > 0
+      ? (typeof parsedModels[0] === 'string' ? parsedModels[0] : parsedModels[0].id)
+      : undefined
+
     onSubmit({
       apiKey: apiKey.trim(),
       baseUrl: isUsingDefaultEndpoint ? undefined : effectiveBaseUrl,
-      connectionDefaultModel: parsedModels[0],
+      connectionDefaultModel: firstModelId,
       defaultModelDisplayName: defaultModelDisplayName.trim() || undefined,
       models: parsedModels.length > 0 ? parsedModels : undefined,
       piAuthProvider: resolvedPiAuthProvider,
@@ -792,7 +848,7 @@ export function ApiKeyInput({
       ) : !isDefaultProviderPreset && (
         <div className="space-y-2">
           <Label htmlFor="connection-default-model" className="text-muted-foreground font-normal">
-            Default Model{' '}
+            {isBedrock ? 'Models' : 'Models'}{' '}
             <span className="text-foreground/30">
               · {!isBedrock && baseUrl.trim() ? 'required' : 'optional'}
             </span>
@@ -802,52 +858,73 @@ export function ApiKeyInput({
             "bg-foreground-2 focus-within:bg-background",
             modelError && "ring-1 ring-destructive/40"
           )}>
-            <Input
-              id="connection-default-model"
-              type="text"
-              value={connectionDefaultModel}
-              onChange={(e) => {
-                setConnectionDefaultModel(e.target.value)
-                setModelError(null)
-              }}
-              placeholder="e.g. claude-opus-4-8, claude-opus-4-7, claude-sonnet-4-6, claude-haiku-4-5"
-              className="border-0 bg-transparent shadow-none"
-              disabled={isDisabled}
-            />
+            {isBedrock ? (
+              <Input
+                id="connection-default-model"
+                type="text"
+                value={connectionDefaultModel}
+                onChange={(e) => {
+                  setConnectionDefaultModel(e.target.value)
+                  setModelError(null)
+                }}
+                placeholder="e.g. anthropic.claude-sonnet-4-20250514-v1:0, anthropic.claude-haiku-4-5-20251001-v1:0"
+                className="border-0 bg-transparent shadow-none"
+                disabled={isDisabled}
+              />
+            ) : (
+              <Textarea
+                id="connection-default-model"
+                value={connectionDefaultModel}
+                onChange={(e) => {
+                  setConnectionDefaultModel(e.target.value)
+                  setModelError(null)
+                }}
+                placeholder={"One model per line. Use \"id | Display Name\" to set a friendly name:\nmeta-llama/Llama-3.1-8B-Instruct | Llama 3.1 8B\nmeta-llama/Llama-3.1-70B-Instruct\nmistralai/Mistral-7B-Instruct-v0.3 | Mistral 7B"}
+                className="border-0 bg-transparent shadow-none min-h-[100px] font-mono text-sm resize-y"
+                disabled={isDisabled}
+              />
+            )}
           </div>
           {modelError && (
             <p className="text-xs text-destructive">{modelError}</p>
           )}
           <p className="text-xs text-foreground/30">
-            Comma-separated list. The first model is the default. The last is used for summarization.
+            {isBedrock
+              ? 'Comma-separated list. The first model is the default. The last is used for summarization.'
+              : 'One model per line. The first model is the default. Use \"id | Display Name\" to show a friendly name in the model picker.'}
           </p>
           {(activePreset === 'custom' || !activePreset) && (
             <p className="text-xs text-foreground/30">
               Required for custom endpoints. Use the provider-specific model ID.
             </p>
           )}
-          {/* Optional display name override for the default model */}
-          <Label htmlFor="default-model-display-name" className="text-muted-foreground font-normal pt-2">
-            Display Name{' '}
-            <span className="text-foreground/30">· optional</span>
-          </Label>
-          <div className={cn(
-            "rounded-md shadow-minimal transition-colors",
-            "bg-foreground-2 focus-within:bg-background",
-          )}>
-            <Input
-              id="default-model-display-name"
-              type="text"
-              value={defaultModelDisplayName}
-              onChange={(e) => setDefaultModelDisplayName(e.target.value)}
-              placeholder="Friendly name shown in the model picker (e.g. 'My Custom GPT')"
-              className="border-0 bg-transparent shadow-none"
-              disabled={isDisabled}
-            />
-          </div>
-          <p className="text-xs text-foreground/30">
-            Shown in the model picker instead of the raw model ID when set.
-          </p>
+          {/* Optional display name override for the default model (Bedrock only —
+              custom endpoints use per-model display names via the "id | name" syntax) */}
+          {isBedrock && (
+            <>
+              <Label htmlFor="default-model-display-name" className="text-muted-foreground font-normal pt-2">
+                Display Name{' '}
+                <span className="text-foreground/30">· optional</span>
+              </Label>
+              <div className={cn(
+                "rounded-md shadow-minimal transition-colors",
+                "bg-foreground-2 focus-within:bg-background",
+              )}>
+                <Input
+                  id="default-model-display-name"
+                  type="text"
+                  value={defaultModelDisplayName}
+                  onChange={(e) => setDefaultModelDisplayName(e.target.value)}
+                  placeholder="Friendly name shown in the model picker (e.g. 'My Custom GPT')"
+                  className="border-0 bg-transparent shadow-none"
+                  disabled={isDisabled}
+                />
+              </div>
+              <p className="text-xs text-foreground/30">
+                Shown in the model picker instead of the raw model ID when set.
+              </p>
+            </>
+          )}
         </div>
       )}
 

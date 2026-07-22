@@ -55,6 +55,7 @@ import { RenameDialog } from '@/components/ui/rename-dialog'
 import { useAppShellContext } from '@/context/AppShellContext'
 import { getModelShortName, type ModelDefinition } from '@config/models'
 import { getModelsForProviderType, resolveMidStreamBehavior, type CustomEndpointApi, type MidStreamBehavior } from '@config/llm-connections'
+import type { ModelEntry } from '@/components/apisetup'
 import { toast } from 'sonner'
 
 /**
@@ -83,9 +84,12 @@ function getModelOptionsForConnection(
       if (typeof m === 'string') {
         return { value: m, label: getModelShortName(m), description: '' }
       }
-      // ModelDefinition object
-      const def = m as ModelDefinition
-      return { value: def.id, label: def.name, description: def.description, descriptionKey: def.descriptionKey }
+      // ModelDefinition or CustomModelEntry object
+      const id = m.id
+      const name = 'name' in m ? m.name : undefined
+      const description = 'description' in m ? m.description : ''
+      const descriptionKey = 'descriptionKey' in m ? m.descriptionKey : undefined
+      return { value: id, label: name ?? getModelShortName(id), description, descriptionKey }
     })
   }
 
@@ -649,7 +653,7 @@ export default function AiSettingsPage() {
     connectionDefaultModel?: string
     defaultModelDisplayName?: string
     activePreset?: string
-    models?: string[]
+    models?: ModelEntry[]
     customApi?: CustomEndpointApi
     acpConfig?: {
       command?: string
@@ -845,16 +849,14 @@ export default function AiSettingsPage() {
       // IPC method may not exist if app wasn't restarted after code change
     }
 
-    // Build model string from connection's models array
+    // Build model string from connection's models array (for Bedrock comma-separated display)
     const modelStr = connection.models
-      ?.map((m: string | ModelDefinition) => typeof m === 'string' ? m : m.id)
+      ?.map((m) => typeof m === 'string' ? m : m.id)
       .join(', ') || connection.defaultModel || ''
 
     // Set initial values before opening overlay so ApiKeyInput mounts with them
-    const modelIds = connection.models
-      ?.map((m: string | ModelDefinition) => typeof m === 'string' ? m : m.id)
-      .filter(Boolean)
-
+    // Pass the full models array (with display names) so the textarea can hydrate
+    // with "id | name" entries for custom endpoints.
     const isCustomEndpointConnection = !!connection.customEndpoint && !!connection.baseUrl?.trim()
 
     setEditInitialValues({
@@ -863,7 +865,7 @@ export default function AiSettingsPage() {
       connectionDefaultModel: modelStr,
       defaultModelDisplayName: connection.defaultModelDisplayName,
       activePreset: isCustomEndpointConnection ? 'custom' : (connection.piAuthProvider || undefined),
-      models: modelIds,
+      models: connection.models as ModelEntry[] | undefined,
       customApi: connection.customEndpoint?.api,
       acpConfig: connection.acpConfig,
     })

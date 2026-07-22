@@ -127,7 +127,7 @@ export function CompactModelSelector({
     const model = availableModels.find(
       m => typeof m !== 'string' && m.id === currentModel,
     )
-    return typeof model !== 'string' && model?.supportsThinking === false
+    return !!model && typeof model !== 'string' && 'supportsThinking' in model && model.supportsThinking === false
   }, [availableModels, currentModel])
 
   const connectionsByProvider = React.useMemo(

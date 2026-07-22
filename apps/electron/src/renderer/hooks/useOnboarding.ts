@@ -17,7 +17,7 @@ import type {
 } from '@/components/onboarding'
 import type { ProviderChoice } from '@/components/onboarding/ProviderSelectStep'
 import type { LocalModelSubmitData } from '@/components/onboarding/LocalModelStep'
-import type { ApiKeySubmitData, AcpAgentSubmitData } from '@/components/apisetup'
+import type { ApiKeySubmitData, AcpAgentSubmitData, ModelEntry } from '@/components/apisetup'
 import type { CustomEndpointConfig } from '@config/llm-connections'
 import type { SetupNeeds, LlmConnectionSetup, ClaudeOAuthIdentityDto } from '../../shared/types'
 
@@ -145,7 +145,7 @@ export function apiSetupMethodToConnectionSetup(
     baseUrl?: string
     connectionDefaultModel?: string
     defaultModelDisplayName?: string
-    models?: string[]
+    models?: ModelEntry[]
     piAuthProvider?: string
     modelSelectionMode?: 'automaticallySyncedFromProvider' | 'userDefined3Tier'
     customEndpoint?: CustomEndpointConfig
@@ -260,7 +260,7 @@ export function useOnboarding({
       baseUrl?: string
       connectionDefaultModel?: string
       defaultModelDisplayName?: string
-      models?: string[]
+      models?: ModelEntry[]
       piAuthProvider?: string
       modelSelectionMode?: 'automaticallySyncedFromProvider' | 'userDefined3Tier'
       customEndpoint?: CustomEndpointConfig
@@ -468,11 +468,14 @@ export function useOnboarding({
       // Validate connection by spawning a lightweight subprocess test.
       // Custom endpoint protocol routes through PiAgent at runtime, so test with Pi too.
       const setupTestProvider = data.customEndpoint ? 'pi' : (isPiApiKeyFlow ? 'pi' : 'anthropic')
+      const firstModelId = data.models?.[0]
+        ? (typeof data.models[0] === 'string' ? data.models[0] : data.models[0].id)
+        : data.connectionDefaultModel
       const testResult = await window.electronAPI.testLlmConnectionSetup({
         provider: setupTestProvider,
         apiKey: data.apiKey,
         baseUrl: data.baseUrl,
-        model: data.models?.[0],
+        model: firstModelId,
         piAuthProvider: data.piAuthProvider,
         customEndpoint: data.customEndpoint,
       })

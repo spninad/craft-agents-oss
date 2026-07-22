@@ -41,7 +41,7 @@ export type {
 import type { Workspace, AuthType } from '@craft-agent/core/types';
 
 // Import LLM connection types and constants
-import type { LlmConnection } from './llm-connections.ts';
+import type { LlmConnection, ConnectionModelEntry } from './llm-connections.ts';
 import { isValidProviderAuthCombination, getDefaultModelsForConnection, getDefaultModelForConnection, isPiProvider, toBedrockNativeId, type LlmProviderType } from './llm-connections.ts';
 import {
   getModelProvider,
@@ -1883,9 +1883,9 @@ function displayNameForMigratedModel(modelId: string): string {
 
 function withUpdatedModelEntry(
   connection: LlmConnection,
-  entry: ModelDefinition | string,
+  entry: ConnectionModelEntry,
   nextId: string,
-): ModelDefinition | string {
+): ConnectionModelEntry {
   if (typeof entry === 'string') {
     if (connection.providerType === 'anthropic' && nextId === OPUS_DEFAULT_ID) {
       return { ...getModelById(OPUS_DEFAULT_ID)! };
@@ -1893,17 +1893,17 @@ function withUpdatedModelEntry(
     return nextId;
   }
 
-  const nextEntry: ModelDefinition = { ...entry, id: nextId };
+  const nextEntry = { ...entry, id: nextId };
   if (connection.providerType === 'anthropic' && nextId === OPUS_DEFAULT_ID) {
     return { ...getModelById(OPUS_DEFAULT_ID)! };
   }
-  if (nextEntry.name && /Opus 4\.[56]/.test(nextEntry.name)) {
+  if ('name' in nextEntry && nextEntry.name && /Opus 4\.[56]/.test(nextEntry.name)) {
     nextEntry.name = displayNameForMigratedModel(nextId);
   }
   return nextEntry;
 }
 
-function modelEntryForDefault(connection: LlmConnection, modelId: string): ModelDefinition | string {
+function modelEntryForDefault(connection: LlmConnection, modelId: string): ConnectionModelEntry {
   if (connection.providerType === 'anthropic' && modelId === OPUS_DEFAULT_ID) {
     return { ...getModelById(OPUS_DEFAULT_ID)! };
   }
@@ -1937,7 +1937,7 @@ function migrateLegacyOpusToDefaultOpus(config: StoredConfig): boolean {
     }
 
     if (connection.models && Array.isArray(connection.models)) {
-      const nextModels: Array<ModelDefinition | string> = [];
+      const nextModels: Array<ConnectionModelEntry> = [];
       const seen = new Set<string>();
       let connectionModelsChanged = false;
 

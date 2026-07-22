@@ -26,6 +26,7 @@ function normalizeCustomModels(connection: LlmConnection): Array<Record<string, 
       if (typeof model === 'string') return { id: model }
       return definedObject({
         id: model.id,
+        name: model.name,
         contextWindow: model.contextWindow,
         supportsImages: typeof model.supportsImages === 'boolean' ? model.supportsImages : undefined,
       })

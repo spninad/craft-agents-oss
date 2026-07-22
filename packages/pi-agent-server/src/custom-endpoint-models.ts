@@ -11,10 +11,12 @@ export interface CustomEndpointModelOverrides {
 
 export interface CustomEndpointModelEntry extends CustomEndpointModelOverrides {
   id: string
+  name?: string
 }
 
 export type CustomEndpointModelConfig = string | {
   id: string
+  name?: string
   contextWindow?: number
   supportsImages?: boolean
 }
@@ -38,6 +40,7 @@ export function normalizeCustomEndpointModelEntry(model: CustomEndpointModelConf
 
   return {
     id: stripPiPrefix(model.id),
+    ...(model.name !== undefined ? { name: model.name } : {}),
     ...(model.contextWindow !== undefined ? { contextWindow: model.contextWindow } : {}),
     ...(model.supportsImages !== undefined ? { supportsImages: model.supportsImages } : {}),
   }
@@ -52,14 +55,14 @@ export function normalizeCustomEndpointModelEntry(model: CustomEndpointModelConf
 export function buildCustomEndpointModelDef(
   id: string,
   defaults?: CustomEndpointModelDefaults,
-  overrides?: CustomEndpointModelOverrides,
+  overrides?: CustomEndpointModelOverrides & { name?: string },
 ) {
   const supportsImages = overrides?.supportsImages ?? defaults?.supportsImages ?? false
   const input: CustomEndpointInput[] = supportsImages ? ['text', 'image'] : ['text']
 
   return {
     id,
-    name: id,
+    name: overrides?.name ?? id,
     reasoning: false,
     input,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

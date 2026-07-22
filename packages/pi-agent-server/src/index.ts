@@ -114,7 +114,7 @@ interface InitMessage {
   branchFromSessionPath?: string;
   branchFromSdkTurnId?: string;
   customEndpoint?: { api: CustomEndpointApi; supportsImages?: boolean };
-  customModels?: Array<string | { id: string; contextWindow?: number; supportsImages?: boolean }>;
+  customModels?: Array<string | { id: string; name?: string; contextWindow?: number; supportsImages?: boolean }>;
   piAuth?: { provider: string; credential: PiCredential };
 }
 
@@ -126,7 +126,7 @@ interface RuntimeConfigUpdateMessage {
   authType?: string;
   baseUrl?: string;
   customEndpoint?: { api: CustomEndpointApi; supportsImages?: boolean };
-  customModels?: Array<string | { id: string; contextWindow?: number; supportsImages?: boolean }>;
+  customModels?: Array<string | { id: string; name?: string; contextWindow?: number; supportsImages?: boolean }>;
 }
 
 /** Messages from main process (stdin) */
@@ -434,7 +434,7 @@ let customEndpointModelIds: Set<string> = new Set();
  * Note: registerProvider replaces the entire provider, so we maintain a Set of all
  * known model IDs and always pass the full set.
  */
-const customModelOverrides = new Map<string, CustomEndpointModelOverrides>();
+const customModelOverrides = new Map<string, CustomEndpointModelOverrides & { name?: string }>();
 
 function registerCustomEndpointModels(
   registry: PiModelRegistry,
@@ -444,8 +444,9 @@ function registerCustomEndpointModels(
 ): void {
   for (const m of models) {
     customEndpointModelIds.add(m.id);
-    if (m.contextWindow || m.supportsImages !== undefined) {
+    if (m.name || m.contextWindow || m.supportsImages !== undefined) {
       customModelOverrides.set(m.id, {
+        ...(m.name ? { name: m.name } : {}),
         ...(m.contextWindow ? { contextWindow: m.contextWindow } : {}),
         ...(m.supportsImages !== undefined ? { supportsImages: m.supportsImages } : {}),
       });

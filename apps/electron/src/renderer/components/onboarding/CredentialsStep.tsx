@@ -14,6 +14,7 @@ import {
   ApiKeyInput,
   type ApiKeyStatus,
   type ApiKeySubmitData,
+  type ModelEntry,
   OAuthConnect,
   type OAuthStatus,
   AcpAgentInput,
@@ -44,7 +45,7 @@ interface CredentialsStepProps {
     connectionDefaultModel?: string
     defaultModelDisplayName?: string
     activePreset?: string
-    models?: string[]
+    models?: ModelEntry[]
     customApi?: CustomEndpointApi
     acpConfig?: {
       command?: string
@@ -284,7 +285,7 @@ export function CredentialsStep({
     editInitialValues?.activePreset ?? '',
     editInitialValues?.baseUrl ?? '',
     editInitialValues?.connectionDefaultModel ?? '',
-    (editInitialValues?.models ?? []).join('|'),
+    (editInitialValues?.models ?? []).map(m => typeof m === 'string' ? m : `${m.id}|${m.name ?? ''}`).join('::'),
     editInitialValues?.customApi ?? '',
   ].join('::')
 
